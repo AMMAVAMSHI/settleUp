@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { api } from './api';
+import { api } from '../api/client';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);

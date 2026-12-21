@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, Wallet, Users, Plus, ChevronRight, LayoutDashboard } from 'lucide-react';
-import { api } from '../api';
-import { errorOf, money } from '../util';
+import { api } from '../api/client';
+import { errorOf, money } from '../utils/format';
 
 export default function Dashboard() {
   const [d, setD] = useState(null);
