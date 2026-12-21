@@ -1,25 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-
-const ThemeCtx = createContext(null);
-export const useTheme = () => useContext(ThemeCtx);
-
-export function ThemeProvider({ children }) {
-  const [mode, setMode] = useState(() => localStorage.getItem('settleup-theme') || 'system');
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => {
-      const resolved = mode === 'system' ? (mq.matches ? 'dark' : 'light') : mode;
-      document.documentElement.dataset.theme = resolved;
-    };
-    apply();
-    localStorage.setItem('settleup-theme', mode);
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [mode]);
-
-  return <ThemeCtx.Provider value={{ mode, setMode }}>{children}</ThemeCtx.Provider>;
-}
+import { useTheme } from '../context/ThemeContext';
 
 const Svg = ({ children }) => (
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>

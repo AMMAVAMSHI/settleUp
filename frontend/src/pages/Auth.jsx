@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth';
-import { ThemeToggle } from '../theme';
-import { errorOf } from '../util';
+import { useAuth } from '../context/AuthContext';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { errorOf } from '../utils/format';
 
 export default function Auth({ mode }) {
   const { user, login, register } = useAuth();

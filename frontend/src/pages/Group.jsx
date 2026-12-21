@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Wallet, ArrowUpRight, ArrowDownLeft, ArrowRight, Users, Plus, Coins, UserPlus, Receipt, Landmark } from 'lucide-react';
-import { api } from '../api';
-import { useAuth } from '../auth';
-import { errorOf, money } from '../util';
+import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { errorOf, money } from '../utils/format';
 
 const EPS = 0.005;
 

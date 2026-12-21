@@ -14,11 +14,13 @@ Stack: Spring Boot 3.3 (Java 17) · MySQL 8 · Hibernate/JPA · Spring Security 
 Either run `database/schema.sql` in MySQL, or just start the backend (Hibernate creates the tables).
 
 ## 2. Backend
+Create `backend/.env` from the example and set your local MySQL password and a random JWT secret:
 ```bash
 cd backend
-export DB_USER=root DB_PASS=yourpassword JWT_SECRET="a-very-long-random-secret-of-32+chars"
+cp .env.example .env
 mvn spring-boot:run          # http://localhost:8080
 ```
+The local `.env` is ignored by Git; commit only `.env.example`.
 
 ## 3. Frontend
 ```bash
