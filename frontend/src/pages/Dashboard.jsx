@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDownLeft, ArrowUpRight, Wallet, Users, Plus, ChevronRight, LayoutDashboard } from 'lucide-react';
 import { api } from '../api/client';
 import { errorOf, money } from '../utils/format';
+import { groupSchema } from '../schemas';
 
 export default function Dashboard() {
   const [d, setD] = useState(null);
-  const [name, setName] = useState('');
   const [err, setErr] = useState('');
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm({
+    resolver: zodResolver(groupSchema),
+    defaultValues: { name: '' },
+  });
 
   const load = () => api.get('/dashboard').then((r) => setD(r.data)).catch(() => {});
   useEffect(() => {
@@ -16,9 +22,9 @@ export default function Dashboard() {
     return () => clearInterval(t);
   }, []);
 
-  const create = async (e) => {
-    e.preventDefault(); setErr('');
-    try { await api.post('/groups', { name }); setName(''); load(); }
+  const create = async (values) => {
+    setErr('');
+    try { await api.post('/groups', values); reset(); load(); }
     catch (x) { setErr(errorOf(x)); }
   };
 
@@ -52,10 +58,11 @@ export default function Dashboard() {
 
       <section className="card">
         <h3>Create a group</h3>
-        <form className="row" onSubmit={create}>
-          <input placeholder="e.g. Goa trip, Flat 4B, Office lunch" value={name} onChange={(e) => setName(e.target.value)} required />
-          <button className="primary"><Plus size={16} className="btn-icon" />Create group</button>
+        <form className="row" onSubmit={handleSubmit(create)} noValidate>
+          <input placeholder="e.g. Goa trip, Flat 4B, Office lunch" {...register('name')} />
+          <button className="primary" disabled={isSubmitting}><Plus size={16} className="btn-icon" />Create group</button>
         </form>
+        {errors.name && <p className="error">{errors.name.message}</p>}
         {err && <p className="error">{err}</p>}
       </section>
 
