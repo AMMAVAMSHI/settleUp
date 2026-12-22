@@ -1,31 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { errorOf } from '../utils/format';
+import { loginSchema, registerSchema } from '../schemas';
 
 export default function Auth({ mode }) {
   const { user, login, register } = useAuth();
   const nav = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
+  const isLogin = mode === 'login';
+  const { register: field, handleSubmit, clearErrors, formState: { errors, isSubmitting } } = useForm({
+    resolver: zodResolver(isLogin ? loginSchema : registerSchema),
+    defaultValues: { name: '', email: '', password: '' },
+  });
+  useEffect(() => { clearErrors(); setErr(''); }, [mode, clearErrors]);
+
   if (user) return <Navigate to="/" replace />;
 
-  const isLogin = mode === 'login';
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setErr(''); setBusy(true);
+  const submit = async (v) => {
+    setErr('');
     try {
-      if (isLogin) await login(form.email, form.password);
-      else await register(form.name, form.email, form.password);
+      if (isLogin) await login(v.email, v.password);
+      else await register(v.name, v.email, v.password);
       nav('/');
     } catch (x) {
       setErr(errorOf(x));
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -43,14 +45,17 @@ export default function Auth({ mode }) {
           <div className="bars"><i style={{height:'40%'}}/><i style={{height:'72%'}}/><i style={{height:'55%'}}/><i style={{height:'92%'}}/></div>
         </div>
       </div>
-      <form className="card auth-card" onSubmit={submit}>
+      <form className="card auth-card" onSubmit={handleSubmit(submit)} noValidate>
         <h2>{isLogin ? 'Welcome back' : 'Create your account'}</h2>
-        {!isLogin && <input placeholder="Full name" value={form.name} onChange={set('name')} required />}
-        <input type="email" placeholder="Email" value={form.email} onChange={set('email')} required />
-        <input type="password" placeholder="Password (min 6 characters)" value={form.password} onChange={set('password')} required minLength={isLogin ? 1 : 6} />
+        {!isLogin && <input placeholder="Full name" {...field('name')} />}
+        {!isLogin && errors.name && <p className="error">{errors.name.message}</p>}
+        <input type="email" placeholder="Email" {...field('email')} />
+        {errors.email && <p className="error">{errors.email.message}</p>}
+        <input type="password" placeholder="Password (min 6 characters)" {...field('password')} />
+        {errors.password && <p className="error">{errors.password.message}</p>}
         {err && <p className="error">{err}</p>}
-        <button className="primary wide" disabled={busy}>
-          {busy ? 'Please wait…' : isLogin ? 'Log in' : 'Sign up'}
+        <button className="primary wide" disabled={isSubmitting}>
+          {isSubmitting ? 'Please wait…' : isLogin ? 'Log in' : 'Sign up'}
         </button>
         <p className="muted">
           {isLogin

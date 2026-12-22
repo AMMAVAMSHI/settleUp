@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Wallet, ArrowUpRight, ArrowDownLeft, ArrowRight, Users, Plus, Coins, UserPlus, Receipt, Landmark } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { errorOf, money } from '../utils/format';
+import { memberSchema, entrySchema, settleSchema } from '../schemas';
 
 const EPS = 0.005;
 
@@ -13,11 +16,9 @@ export default function Group() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [flash, setFlash] = useState('');
-  const [memberEmail, setMemberEmail] = useState('');
-  const [amt, setAmt] = useState('');
-  const [note, setNote] = useState('');
-  const [settleTo, setSettleTo] = useState('');
-  const [settleAmt, setSettleAmt] = useState('');
+  const memberForm = useForm({ resolver: zodResolver(memberSchema), defaultValues: { email: '' } });
+  const entryForm = useForm({ resolver: zodResolver(entrySchema), defaultValues: { amount: '', note: '' } });
+  const settleForm = useForm({ resolver: zodResolver(settleSchema), defaultValues: { toUserId: '', amount: '' } });
 
   const load = useCallback(
     () => api.get(`/groups/${id}`).then((r) => setD(r.data)).catch((x) => setErr(errorOf(x))),
@@ -31,8 +32,8 @@ export default function Group() {
 
   const run = async (fn, ok) => {
     setErr('');
-    try { await fn(); load(); setFlash(ok); setTimeout(() => setFlash(''), 2600); }
-    catch (x) { setErr(errorOf(x)); }
+    try { await fn(); load(); setFlash(ok); setTimeout(() => setFlash(''), 2600); return true; }
+    catch (x) { setErr(errorOf(x)); return false; }
   };
 
   if (!d) return <p className="muted">{err || 'Loading group…'}</p>;
@@ -51,17 +52,18 @@ export default function Group() {
   const pay = (toUserId, amount) =>
     run(() => api.post(`/groups/${id}/settlements`, { toUserId, amount: Number(amount) }), 'Payment recorded. Balances updated.');
 
-  const addEntry = (e) => {
-    e.preventDefault();
-    run(async () => {
-      await api.post(`/groups/${id}/contributions`, { amount: Number(amt), note });
-      setAmt(''); setNote('');
-    }, 'Added. Everyone’s share has been recalculated.');
+  const addEntry = async (values) => {
+    if (await run(() => api.post(`/groups/${id}/contributions`, values), 'Added. Everyone’s share has been recalculated.'))
+      entryForm.reset();
   };
 
-  const invite = (e) => {
-    e.preventDefault();
-    run(async () => { await api.post(`/groups/${id}/members`, { email: memberEmail }); setMemberEmail(''); }, 'Member added. Shares updated for everyone.');
+  const invite = async (values) => {
+    if (await run(() => api.post(`/groups/${id}/members`, values), 'Member added. Shares updated for everyone.'))
+      memberForm.reset();
+  };
+
+  const settle = async ({ toUserId, amount }) => {
+    if (await pay(toUserId, amount)) settleForm.reset();
   };
 
   return (
@@ -72,10 +74,13 @@ export default function Group() {
           <h1>{d.group.name}</h1>
           <p className="muted">{n} member{n !== 1 ? 's' : ''} · everyone shares the pool equally</p>
         </div>
-        <form className="row invite" onSubmit={invite}>
-          <input type="email" placeholder="Add member by email" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} required />
-          <button className="ghost"><UserPlus size={16} className="btn-icon" />Add member</button>
-        </form>
+        <div>
+          <form className="row invite" onSubmit={memberForm.handleSubmit(invite)} noValidate>
+            <input type="email" placeholder="Add member by email" {...memberForm.register('email')} />
+            <button className="ghost" disabled={memberForm.formState.isSubmitting}><UserPlus size={16} className="btn-icon" />Add member</button>
+          </form>
+          {memberForm.formState.errors.email && <p className="error">{memberForm.formState.errors.email.message}</p>}
+        </div>
       </div>
 
       {flash && <div className="toast">{flash}</div>}
@@ -102,10 +107,11 @@ export default function Group() {
         <section className="card tilt">
           <div className="stat-head"><span className="ico"><Receipt size={20} /></span><h3 className="no-mb">Add a bill or money I put in</h3></div>
           <p className="muted small">Add as many entries as you need. The total is split equally across all {n} members when totals are calculated.</p>
-          <form onSubmit={addEntry} className="stack">
-            <input type="number" step="0.01" min="0.01" placeholder="Amount (₹)" value={amt} onChange={(e) => setAmt(e.target.value)} required />
-            <input placeholder="What was it for? (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-            <button className="primary"><Plus size={16} className="btn-icon" />Add to pool</button>
+          <form onSubmit={entryForm.handleSubmit(addEntry)} className="stack" noValidate>
+            <input type="number" step="0.01" placeholder="Amount (₹)" {...entryForm.register('amount')} />
+            {entryForm.formState.errors.amount && <p className="error">{entryForm.formState.errors.amount.message}</p>}
+            <input placeholder="What was it for? (optional)" {...entryForm.register('note')} />
+            <button className="primary" disabled={entryForm.formState.isSubmitting}><Plus size={16} className="btn-icon" />Add to pool</button>
           </form>
         </section>
 
@@ -141,14 +147,15 @@ export default function Group() {
             </ul>}
 
         <h4 className="sub">Record a custom payment</h4>
-        <form className="row" onSubmit={(e) => { e.preventDefault(); pay(Number(settleTo), settleAmt); setSettleAmt(''); }}>
-          <select value={settleTo} onChange={(e) => setSettleTo(e.target.value)} required>
+        <form className="row" onSubmit={settleForm.handleSubmit(settle)} noValidate>
+          <select {...settleForm.register('toUserId')}>
             <option value="">Pay to…</option>
             {members.filter((m) => m.id !== me).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
-          <input type="number" step="0.01" min="0.01" placeholder="Amount" value={settleAmt} onChange={(e) => setSettleAmt(e.target.value)} required />
-          <button className="ghost">Settle up</button>
+          <input type="number" step="0.01" placeholder="Amount" {...settleForm.register('amount')} />
+          <button className="ghost" disabled={settleForm.formState.isSubmitting}>Settle up</button>
         </form>
+        {Object.entries(settleForm.formState.errors).map(([k, e]) => <p key={k} className="error">{e.message}</p>)}
       </section>
 
       <section className="card">
